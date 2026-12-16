@@ -1,3 +1,3 @@
-Proyect name: Boss Moves CR
+Project name: Boss Moves CR
 
 Online shopping website 
