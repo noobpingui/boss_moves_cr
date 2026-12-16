@@ -1,0 +1,23 @@
+# Contexto privado para agentes (no se sube a GitHub)
+CLAUDE.local.md
+
+# Dependencias y build
+node_modules/
+.next/
+dist/
+out/
+
+# Entorno y secretos
+.env
+.env.*
+!.env.example
+
+# Amplify
+amplify_outputs.json
+.amplify/
+
+# Sistema / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
