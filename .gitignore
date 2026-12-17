@@ -25,7 +25,6 @@ out/
 # Amplify
 amplify_outputs.json
 .amplify/
-2``
 
 # System/IDE
 Thumbs.db
