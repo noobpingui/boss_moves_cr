@@ -1,3 +1,3 @@
 Project name: Boss Moves CR
 
-Online shopping website 
+Online shopping website
