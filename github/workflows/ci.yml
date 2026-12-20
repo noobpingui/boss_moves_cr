@@ -1,0 +1,45 @@
+name: CI
+
+# 1. EVENTS: The Trigger
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+# 2. JOBS: What should be done
+jobs:
+  quality-y-build:
+    name: Code validation and build
+    # 3. RUNNER: The instance(VM) where everything will run
+    runs-on: ubuntu-latest
+
+    # 4. STEPS Y ACTIONS: (In strict order)
+    steps:
+      # Step 1: Download the code from my repo to the runner
+      - name: Code download
+        uses: actions/checkout@v4
+
+      # Step 2: Install Node.js getting the vers from file package.json
+      - name: Configure Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: 'package.json'
+          cache: 'npm' 
+
+      # Step 3: Instalall the exact dependencies from package-lock.json
+      - name: Instalall dependencies
+        run: npm ci #(clean install)
+
+      # Step 4: Run my scripts in the corresponding order
+      - name: Run Linter
+        run: npm run lint
+
+      - name: Verify TypeScript typos 
+        run: npm run typecheck
+
+      - name: Verify format with Prettier
+        run: npm run format:check
+
+      - name: Build project 
+        run: npm run build
