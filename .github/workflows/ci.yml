@@ -9,7 +9,7 @@ on:
 
 # 2. JOBS: What should be done
 jobs:
-  quality-y-build:
+  quality:
     name: Code validation and build
     # 3. RUNNER: The instance(VM) where everything will run
     runs-on: ubuntu-latest
@@ -20,26 +20,26 @@ jobs:
       - name: Code download
         uses: actions/checkout@v4
 
-      # Step 2: Install Node.js getting the vers from file package.json
+      # Step 2: Install Node.js getting the vers from file .nvmrc or package.json
       - name: Configure Node.js
         uses: actions/setup-node@v4
         with:
-          node-version-file: 'package.json'
-          cache: 'npm' 
+          node-version-file: '.nvmrc'
+          cache: 'npm'
 
-      # Step 3: Instalall the exact dependencies from package-lock.json
-      - name: Instalall dependencies
+      # Step 3: Install the exact dependencies from package-lock.json
+      - name: Install dependencies
         run: npm ci #(clean install)
 
       # Step 4: Run my scripts in the corresponding order
       - name: Run Linter
         run: npm run lint
 
-      - name: Verify TypeScript typos 
+      - name: Verify TypeScript type errors
         run: npm run typecheck
 
       - name: Verify format with Prettier
         run: npm run format:check
 
-      - name: Build project 
+      - name: Build project
         run: npm run build
