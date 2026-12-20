@@ -1,0 +1,20 @@
+# Normalize all the text files in order to use LF (Linux/macOS style)
+* text=auto eol=lf
+
+# Keep CRLF only for Windows scripts
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# Ensures that Git keeps the binary files as they are and do not modifies their bytes
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.pdf binary
+*.zip binary
