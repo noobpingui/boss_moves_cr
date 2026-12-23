@@ -42,4 +42,7 @@ jobs:
         run: npm run format:check
 
       - name: Build project
+        env:
+          NEXT_PUBLIC_SITE_NAME: BOSS MOVES
+          APP_ENV: development
         run: npm run build
