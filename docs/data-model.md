@@ -147,4 +147,3 @@ Stock is a plain `stock` integer on the variant, with a database `CHECK (stock >
 - How Amplify Gen 3 expresses this schema (migrations, row-level security policies). To be checked against its documentation before writing any table.
 - Which payment gateway is used, and what a "payment attempt" must store.
 - Product bundles (combos) and discount codes: deferred to the checkout stage.
-
