@@ -1,6 +1,6 @@
 # Data model
 
-Design document for the PostgreSQL schema of the store. This is a **design on paper**: no database code exists yet. It will be translated to tables once the persistence layer (AWS Amplify Gen 3) is wired up.
+Design document for the PostgreSQL schema of the store. This is a **design on paper**: no database code exists yet. It will be translated to SQL migrations for the persistence layer (AWS Amplify Gen 3, see "Persistence on AWS Amplify Gen 3").
 
 Status: draft v1. Scope: **catalog** in detail (stage 2), **orders** in outline (stage 6) so the catalog does not have to be reworked later.
 
@@ -132,6 +132,60 @@ Stock is a plain `stock` integer on the variant, with a database `CHECK (stock >
 - `Payment` is separate from `Order` so one order can have several attempts (a failed card, then SINPE).
 - Costa Rica addresses (province, canton, district, exact directions) are stored as text on the order. A lookup table for the dropdowns is a separate decision.
 
+## Persistence on AWS Amplify Gen 3
+
+How the schema above reaches a real database. Everything here comes from the official Amplify Gen 3 documentation. Things the documentation does not state are listed under "Known unknowns".
+
+### Schema = SQL migrations
+
+- The schema is written by hand as SQL files in a `migrations/` folder, named `<14-digit UTC timestamp>_<description>.sql`. Amplify applies them in name order, each one in its own transaction.
+- **An applied migration is never edited.** Amplify stores a checksum; changing the file later is rejected. Fixes are new migrations.
+- Schema tools of ORMs (`drizzle-kit push`, `prisma migrate dev`, TypeORM `synchronize`) are **not used**: they would change the database outside Amplify's migration history. The ORM is used only to query.
+- Reference data (for example the settings table) goes in an idempotent `seed.sql`, which is not run on deploys.
+
+### Two doors into the database
+
+| Door                                                                | Who uses it                   | Who enforces permissions                                                     |
+| ------------------------------------------------------------------- | ----------------------------- | ---------------------------------------------------------------------------- |
+| **Data API** (PostgREST-compatible, over HTTP)                      | Anyone holding the public key | The database: grants + row-level security (RLS)                              |
+| **Direct Postgres connection** (`@aws-amplifygen3/db-js` + Drizzle) | Our Next.js server only       | **Our code**: the connection logs in as `amplify_admin` and **bypasses RLS** |
+
+Decisions:
+
+1. **All application data access goes through the direct connection, from the server.** Reads and writes alike. The browser never talks to the database. This gives us real transactions (needed to create an order and decrement stock atomically), full SQL and typed queries with Drizzle, and a single way of doing things.
+2. **The Data API stays closed.** Amplify enables RLS on new tables and requires explicit `GRANT`s, so tables are born closed: without a grant, a request fails with `permission denied`; with a grant but no policy, reads return `[]` and writes fail with `409`. We grant nothing to `anon` for now. The Data API and its publishable key are public, so this is the safety net for that door. It does **not** protect us from bugs in our own server code.
+3. It is not documented whether the Data API can be switched off, so we do not rely on that.
+
+### Authorization lives in our code
+
+Because the direct connection bypasses RLS, forgetting a check is silent: the page simply works for everyone. Rules to avoid that:
+
+- Admin status is a row in a `public.admins(user_id)` table, **never a token claim** (users can edit their own profile, so claims cannot be trusted).
+- One `requireAdmin()` function is the only way to obtain an admin session; it throws if there is none (deny by default).
+- Data-access functions for admin operations **take the session as a parameter**, so they cannot be called without one.
+- The check happens next to the data access, not only in a page or layout (Next.js layouts do not necessarily re-run on every navigation).
+- Tests assert that every admin route rejects an anonymous visitor.
+
+### Extensions worth enabling
+
+Enabled with a migration (`create extension if not exists "<name>" with schema extensions;`):
+
+- `pg_trgm` + `unaccent`: product search that tolerates typos and missing accents ("camiseta" matches "Camiseta").
+- `citext`: case-insensitive emails.
+- `vector` (pgvector): reserved for semantic search / RAG later.
+
+### Local development
+
+`aws amplifygen3 local run` starts a Postgres in Docker plus the app's dev server, with no AWS account needed. Migrations are created with `aws amplifygen3 local migration create --description "..."` and deployed with `aws amplifygen3 deploy --env preview`. Each environment (`production`, `preview`) has its own database; data is never copied between them.
+
+### Known unknowns
+
+To be verified with a small experiment before building on them:
+
+- Connection pooling and the maximum number of connections for the direct connection (matters in a serverless runtime).
+- Whether the Data API can be disabled.
+- Latency of the first request after the database sleeps (documented only as "seconds").
+
 ## Decisions and trade-offs
 
 | Decision                         | Alternative             | Why this one                                                                                                               |
@@ -141,9 +195,11 @@ Stock is a plain `stock` integer on the variant, with a database `CHECK (stock >
 | Variant holds stock and price    | Stock on the product    | Sizes and colors sell independently.                                                                                       |
 | Snapshot in `order_item`         | Join to current catalog | Past orders must keep their original price and name.                                                                       |
 | Order status as `text` + `CHECK` | Postgres `enum` type    | Adding a value to a `CHECK` is a simple migration; `enum` changes are more awkward.                                        |
+| Direct connection + Drizzle      | Data API (PostgREST)    | Real transactions, full SQL and typed queries. Cost: RLS is bypassed, so authorization must be enforced in our code.       |
+| Hand-written SQL migrations      | ORM-generated schema    | Required by Amplify (it tracks applied migrations). The ORM is only used for queries.                                      |
 
 ## Open questions
 
-- How Amplify Gen 3 expresses this schema (migrations, row-level security policies). To be checked against its documentation before writing any table.
+- Connection pooling and limits of the direct connection (see "Known unknowns").
 - Which payment gateway is used, and what a "payment attempt" must store.
 - Product bundles (combos) and discount codes: deferred to the checkout stage.
