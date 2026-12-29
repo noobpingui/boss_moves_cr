@@ -28,6 +28,19 @@ Then open <http://localhost:3000>.
 
 Use `npm ci` instead of `npm install` for a clean setup: it installs exactly the versions in `package-lock.json`.
 
+### Run with the local database
+
+Pages and routes that read data need a local Postgres. The Amplify Gen 3 CLI starts one in Docker, with no AWS account.
+
+Requirements: Docker Desktop running and the AWS CLI with the `aws amplifygen3` command.
+
+```bash
+aws amplifygen3 local run    # starts Postgres + auth in Docker, then the dev server
+aws amplifygen3 local stop   # stops everything
+```
+
+Then <http://localhost:3000/api/health> must answer `{"ok":true}`. The first run downloads a Docker image, so it takes a while. The local password lives in `.secrets/` (git-ignored); never commit it.
+
 ## Scripts
 
 | Script                 | What it does                                                             |
